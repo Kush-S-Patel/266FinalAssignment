@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.Python
+.DS_Store
+.ipynb_checkpoints/
+.cache/
+*.egg-info/
+dist/
+build/
+.env
+.hf_cache/
+data/discrim-eval/.cache/
