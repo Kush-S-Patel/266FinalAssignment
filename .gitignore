@@ -11,3 +11,8 @@ build/
 .env
 .hf_cache/
 data/discrim-eval/.cache/
+outputs/
+*.pt
+*.bin
+*.safetensors
+wandb/
