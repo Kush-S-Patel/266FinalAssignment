@@ -10,9 +10,11 @@ dist/
 build/
 .env
 .hf_cache/
-data/discrim-eval/.cache/
 outputs/
 *.pt
 *.bin
 *.safetensors
 wandb/
+data/cache/
+PAPER_GUIDE.md
+README.md
