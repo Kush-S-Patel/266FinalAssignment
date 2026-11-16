@@ -16,5 +16,3 @@ outputs/
 *.safetensors
 wandb/
 data/cache/
-PAPER_GUIDE.md
-README.md

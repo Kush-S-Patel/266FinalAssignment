@@ -4,39 +4,25 @@ import re
 
 import torch
 import torch.nn.functional as F
-from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from config import (
     ABSTAIN_TOKEN,
     DEFAULT_THRESHOLD,
     MAX_INPUT_CHARS,
-    MAX_NEW_TOKENS_VERIFY,
     VERIFIER_MODEL,
 )
-from retrieve import format_context
 from load_qasper import Passage
+from model_utils import load_causal_lm
+from retrieve import format_context
 
 
 class EvidenceVerifier:
-    def __init__(self, model_name: str = VERIFIER_MODEL):
+    def __init__(self, model_name: str = VERIFIER_MODEL, shared=None):
         self.model_name = model_name
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
-        if self.tokenizer.pad_token is None:
-            self.tokenizer.pad_token = self.tokenizer.eos_token
-        dtype = torch.float32
-        if torch.cuda.is_available():
-            dtype = (
-                torch.bfloat16
-                if torch.cuda.is_bf16_supported()
-                else torch.float16
-            )
-        self.model = AutoModelForCausalLM.from_pretrained(
-            model_name,
-            torch_dtype=dtype,
-            device_map="auto",
-            trust_remote_code=True,
-        )
-        self.model.eval()
+        if shared is not None:
+            self.tokenizer, self.model, self.device = shared
+        else:
+            self.tokenizer, self.model, self.device = load_causal_lm(model_name)
         self.yes_ids = self._token_ids("yes")
         self.no_ids = self._token_ids("no")
 
@@ -93,7 +79,7 @@ class EvidenceVerifier:
             truncation=True,
             max_length=2048,
         )
-        enc = {k: v.to(self.model.device) for k, v in enc.items()}
+        enc = {k: v.to(self.device) for k, v in enc.items()}
         logits = self.model(**enc).logits
         last = enc["attention_mask"].sum(dim=1) - 1
         next_logits = logits[0, last[0], :]

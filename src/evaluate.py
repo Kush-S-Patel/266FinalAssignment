@@ -18,6 +18,7 @@ from config import (
 from generate import AnswerGenerator
 from load_qasper import iter_qasper_examples, summarize_split
 from metrics import summarize_predictions
+from model_utils import load_causal_lm
 from pipelines import ConventionalRAG, EvidenceVerifiedRAG, prediction_to_row
 from verify import EvidenceVerifier
 
@@ -35,10 +36,22 @@ def run_eval(
     examples = iter_qasper_examples(split=split, max_examples=max_examples)
     split_stats = summarize_split(examples)
 
-    generator = AnswerGenerator(generator_model)
-    if system == "conventional_rag":
+    shared = None
+    if system == "evidence_verified_rag" and generator_model == verifier_model:
+        shared = load_causal_lm(generator_model)
+        generator = AnswerGenerator(generator_model, shared=shared)
+        verifier = EvidenceVerifier(verifier_model, shared=shared)
+        pipe = EvidenceVerifiedRAG(
+            generator,
+            verifier,
+            top_k=top_k,
+            threshold=threshold,
+        )
+    elif system == "conventional_rag":
+        generator = AnswerGenerator(generator_model)
         pipe = ConventionalRAG(generator, top_k=top_k)
     elif system == "evidence_verified_rag":
+        generator = AnswerGenerator(generator_model)
         verifier = EvidenceVerifier(verifier_model)
         pipe = EvidenceVerifiedRAG(
             generator,

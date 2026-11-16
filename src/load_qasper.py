@@ -123,6 +123,62 @@ def _extract_answers(answers_field) -> tuple[list[str], bool, list[str]]:
     return [], True, []
 
 
+def _row_to_examples(row) -> list[QasperExample]:
+    paper_id = row.get("id") or ""
+    abstract = (row.get("abstract") or "").strip()
+    passages = _flatten_paragraphs(row.get("full_text") or {})
+    if abstract:
+        passages = [
+            Passage(passage_id="abstract", text=abstract, section="Abstract")
+        ] + passages
+
+    qas = row.get("qas") or {}
+    questions = qas.get("question") or []
+    question_ids = qas.get("question_id") or []
+    answers_list = qas.get("answers") or []
+    examples: list[QasperExample] = []
+
+    for qi, question in enumerate(questions):
+        qid = question_ids[qi] if qi < len(question_ids) else f"{paper_id}_q{qi}"
+        ans_entry = answers_list[qi] if qi < len(answers_list) else {}
+        if isinstance(ans_entry, dict) and "answer" in ans_entry:
+            gold_answers, unanswerable, gold_evidence = _extract_answers(
+                ans_entry["answer"]
+            )
+        else:
+            gold_answers, unanswerable, gold_evidence = _extract_answers(ans_entry)
+
+        examples.append(
+            QasperExample(
+                example_id=str(qid),
+                paper_id=str(paper_id),
+                question=str(question).strip(),
+                gold_answers=gold_answers,
+                unanswerable=unanswerable,
+                gold_evidence=gold_evidence,
+                passages=passages,
+            )
+        )
+    return examples
+
+
+def _stratified_take(
+    examples: list[QasperExample],
+    max_examples: int,
+) -> list[QasperExample]:
+    unans = [e for e in examples if e.unanswerable]
+    ans = [e for e in examples if not e.unanswerable]
+    if not examples or max_examples <= 0:
+        return []
+    target_unans = max(1, round(max_examples * (len(unans) / len(examples))))
+    target_unans = min(len(unans), max(min(10, len(unans)), target_unans))
+    target_unans = min(target_unans, max_examples)
+    take_unans = unans[:target_unans]
+    take_ans = ans[: max_examples - len(take_unans)]
+    out = take_unans + take_ans
+    return out[:max_examples]
+
+
 def iter_qasper_examples(
     split: str = QASPER_SPLIT,
     max_examples: int | None = None,
@@ -130,42 +186,9 @@ def iter_qasper_examples(
     ds = load_dataset(QASPER_DATASET, split=split)
     examples: list[QasperExample] = []
     for row in ds:
-        paper_id = row.get("id") or ""
-        abstract = (row.get("abstract") or "").strip()
-        passages = _flatten_paragraphs(row.get("full_text") or {})
-        if abstract:
-            passages = [
-                Passage(passage_id="abstract", text=abstract, section="Abstract")
-            ] + passages
-
-        qas = row.get("qas") or {}
-        questions = qas.get("question") or []
-        question_ids = qas.get("question_id") or []
-        answers_list = qas.get("answers") or []
-
-        for qi, question in enumerate(questions):
-            qid = question_ids[qi] if qi < len(question_ids) else f"{paper_id}_q{qi}"
-            ans_entry = answers_list[qi] if qi < len(answers_list) else {}
-            if isinstance(ans_entry, dict) and "answer" in ans_entry:
-                gold_answers, unanswerable, gold_evidence = _extract_answers(
-                    ans_entry["answer"]
-                )
-            else:
-                gold_answers, unanswerable, gold_evidence = _extract_answers(ans_entry)
-
-            examples.append(
-                QasperExample(
-                    example_id=str(qid),
-                    paper_id=str(paper_id),
-                    question=str(question).strip(),
-                    gold_answers=gold_answers,
-                    unanswerable=unanswerable,
-                    gold_evidence=gold_evidence,
-                    passages=passages,
-                )
-            )
-            if max_examples is not None and len(examples) >= max_examples:
-                return examples
+        examples.extend(_row_to_examples(row))
+    if max_examples is not None:
+        return _stratified_take(examples, max_examples)
     return examples
 
 

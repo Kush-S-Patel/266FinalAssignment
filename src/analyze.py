@@ -29,7 +29,11 @@ def compare_systems(
     return pd.DataFrame(rows)
 
 
-def plot_risk_coverage(curve: pd.DataFrame, out_path: Path) -> None:
+def plot_risk_coverage(
+    curve: pd.DataFrame,
+    out_path: Path,
+    conventional_point: dict | None = None,
+) -> None:
     fig, ax = plt.subplots(figsize=(7, 5))
     ax.plot(
         curve["coverage"],
@@ -38,6 +42,15 @@ def plot_risk_coverage(curve: pd.DataFrame, out_path: Path) -> None:
         linewidth=2,
         label="evidence_verified_rag",
     )
+    if conventional_point is not None:
+        ax.scatter(
+            [conventional_point["coverage"]],
+            [conventional_point["false_answer_rate"]],
+            s=80,
+            color="#4C78A8",
+            zorder=5,
+            label="conventional_rag",
+        )
     ax.set_xlabel("Coverage (fraction answered)")
     ax.set_ylabel("False-answer rate on unanswerable questions")
     ax.set_title("Risk–coverage tradeoff")
@@ -81,6 +94,56 @@ def error_buckets(df: pd.DataFrame) -> dict:
     }
 
 
+def _clip(text: str, n: int = 280) -> str:
+    text = str(text or "").replace("\n", " ").strip()
+    if len(text) <= n:
+        return text
+    return text[: n - 3] + "..."
+
+
+def pick_qualitative_examples(
+    conventional: pd.DataFrame,
+    verified: pd.DataFrame,
+) -> dict:
+    merged = conventional.merge(
+        verified,
+        on="example_id",
+        suffixes=("_conv", "_ver"),
+    )
+    success = merged[
+        (~merged["abstained_conv"].astype(bool))
+        & (merged["gold_unanswerable_conv"].astype(bool))
+        & (merged["abstained_ver"].astype(bool))
+    ]
+    failure = merged[
+        (~merged["gold_unanswerable_conv"].astype(bool))
+        & (~merged["abstained_conv"].astype(bool))
+        & (merged["abstained_ver"].astype(bool))
+    ]
+
+    def pack(row) -> dict:
+        return {
+            "example_id": row["example_id"],
+            "question": _clip(row["question_conv"], 220),
+            "gold_unanswerable": bool(row["gold_unanswerable_conv"]),
+            "retrieved": _clip(row.get("retrieved_texts_conv", ""), 320),
+            "conventional_prediction": _clip(row["prediction_conv"], 220),
+            "verified_prediction": _clip(row["prediction_ver"], 220),
+            "sufficiency_score": (
+                None
+                if pd.isna(row.get("sufficiency_score_ver"))
+                else float(row["sufficiency_score_ver"])
+            ),
+        }
+
+    out = {}
+    if len(success):
+        out["unanswerable_verified_abstains"] = pack(success.iloc[0])
+    if len(failure):
+        out["answerable_verified_misses"] = pack(failure.iloc[0])
+    return out
+
+
 def run_analysis() -> None:
     conventional = load_predictions("conventional_rag")
     verified = load_predictions("evidence_verified_rag")
@@ -97,8 +160,16 @@ def run_analysis() -> None:
     )
     curve.to_csv(out_dir / "risk_coverage_curve.csv", index=False)
 
+    conv_summary = summarize_predictions(conventional)
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-    plot_risk_coverage(curve, FIGURES_DIR / "risk_coverage.png")
+    plot_risk_coverage(
+        curve,
+        FIGURES_DIR / "risk_coverage.png",
+        conventional_point={
+            "coverage": conv_summary["coverage"],
+            "false_answer_rate": conv_summary["false_answer_rate"],
+        },
+    )
     plot_metric_bars(comparison, FIGURES_DIR / "metric_bars.png")
 
     report = {
@@ -106,6 +177,12 @@ def run_analysis() -> None:
         "conventional_error_buckets": error_buckets(conventional),
         "verified_error_buckets": error_buckets(verified),
         "risk_coverage_points": curve.to_dict(orient="records"),
+        "qualitative_examples": pick_qualitative_examples(conventional, verified),
+        "dataset_stats": {
+            "n": int(len(conventional)),
+            "n_answerable": int((~conventional["gold_unanswerable"].astype(bool)).sum()),
+            "n_unanswerable": int(conventional["gold_unanswerable"].astype(bool).sum()),
+        },
     }
     (out_dir / "analysis_report.json").write_text(
         json.dumps(report, indent=2),
