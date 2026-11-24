@@ -33,27 +33,42 @@ export PYTHONPATH=src
 
 python src/load_qasper.py
 
-python src/run_experiment.py --max-examples 80
+python src/run_experiment.py
 python src/analyze.py
 ```
 
 Single-system:
 
 ```bash
-python src/evaluate.py --system conventional_rag --max-examples 80
-python src/evaluate.py --system evidence_verified_rag --max-examples 80 --threshold 0.5
+python src/evaluate.py --system conventional_rag
+python src/evaluate.py --system evidence_verified_rag --threshold 0.5
 ```
 
 Outputs land in `outputs/runs/` and plots in `outputs/figures/`.
 
-## Pilot results (validation, n=80, τ=0.5)
+## LoRA verifier (GPU recommended)
+
+```bash
+source .venv/bin/activate
+export PYTHONPATH=src
+pip install -r requirements.txt
+
+python src/build_verifier_data.py --split train
+python src/train_verifier_lora.py
+
+python src/run_experiment.py --skip-conventional --verifier-adapter outputs/checkpoints/verifier_lora
+```
+
+If `outputs/runs/conventional_rag/predictions.csv` is missing, drop `--skip-conventional`. Analysis for the LoRA run writes to `outputs/runs/comparison_lora/`.
+
+## Results (QASPER validation, n=1005, 943 answerable / 62 unanswerable, τ=0.5, frozen verifier)
 
 | System | FAR ↓ | Coverage | Answer F1 (answered) | Evidence precision |
 |--|--|--|--|--|
-| Conventional RAG | 0.80 | 0.84 | 0.23 | 0.68 |
-| Evidence-Verified RAG | 0.70 | 0.81 | 0.23 | 0.69 |
+| Conventional RAG | 0.532 | 0.844 | 0.229 | 0.753 |
+| Evidence-Verified RAG | 0.484 | 0.800 | 0.236 | 0.759 |
 
-Error buckets shift from false answers (8→7) into correct abstentions (2→3), with one extra missed answerable. Raising τ to 0.9 drops FAR to 0.40 at coverage 0.59 (see `outputs/figures/risk_coverage.png`).
+Error buckets: false answers 33→30, correct abstentions 29→32, missed answerable 128→169. Score sweep: τ=0.9 drops FAR to 0.29 at coverage 0.65 (`outputs/figures/risk_coverage.png`).
 
 ## Novelty framing
 

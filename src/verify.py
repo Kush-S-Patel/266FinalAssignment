@@ -1,28 +1,43 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from peft import PeftModel
 
 from config import (
     ABSTAIN_TOKEN,
     DEFAULT_THRESHOLD,
-    MAX_INPUT_CHARS,
     VERIFIER_MODEL,
 )
 from load_qasper import Passage
 from model_utils import load_causal_lm
 from retrieve import format_context
+from verifier_prompt import build_verifier_chat_text
 
 
 class EvidenceVerifier:
-    def __init__(self, model_name: str = VERIFIER_MODEL, shared=None):
+    def __init__(
+        self,
+        model_name: str = VERIFIER_MODEL,
+        shared=None,
+        adapter_path: str | Path | None = None,
+    ):
         self.model_name = model_name
-        if shared is not None:
+        self.adapter_path = Path(adapter_path) if adapter_path else None
+        if shared is not None and self.adapter_path is None:
             self.tokenizer, self.model, self.device = shared
         else:
             self.tokenizer, self.model, self.device = load_causal_lm(model_name)
+            if self.adapter_path is not None:
+                self.model = PeftModel.from_pretrained(
+                    self.model,
+                    str(self.adapter_path),
+                )
+                self.model.to(self.device)
+                self.model.eval()
         self.yes_ids = self._token_ids("yes")
         self.no_ids = self._token_ids("no")
 
@@ -46,28 +61,7 @@ class EvidenceVerifier:
         return out
 
     def _prompt(self, question: str, context: str) -> str:
-        context = context[:MAX_INPUT_CHARS]
-        user = (
-            "Decide whether the evidence is sufficient to answer the question.\n"
-            "Reply with only yes or no.\n\n"
-            f"Evidence:\n{context}\n\n"
-            f"Question: {question}\n\n"
-            "Is the evidence sufficient to answer the question?"
-        )
-        messages = [
-            {
-                "role": "system",
-                "content": "You are an evidence-sufficiency checker. Answer only yes or no.",
-            },
-            {"role": "user", "content": user},
-        ]
-        if getattr(self.tokenizer, "chat_template", None):
-            return self.tokenizer.apply_chat_template(
-                messages,
-                tokenize=False,
-                add_generation_prompt=True,
-            )
-        return user + "\nAnswer:"
+        return build_verifier_chat_text(self.tokenizer, question, context)
 
     @torch.inference_mode()
     def score_sufficiency(self, question: str, passages: list[Passage]) -> float:

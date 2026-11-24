@@ -16,3 +16,5 @@ outputs/
 *.safetensors
 wandb/
 data/cache/
+data/verifier/
+
