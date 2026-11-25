@@ -1,0 +1,133 @@
+{
+  "comparison": [
+    {
+      "system": "conventional_rag",
+      "n": 1005,
+      "n_answerable": 943,
+      "n_unanswerable": 62,
+      "coverage": 0.8328358208955224,
+      "n_answered": 837,
+      "false_answer_rate": 0.532258064516129,
+      "answer_f1_on_answered_answerable": 0.22979491328351406,
+      "answer_f1_on_all_answerable": 0.19592270443260373,
+      "evidence_precision": 0.7510994903630329,
+      "abstain_rate": 0.16716417910447762
+    },
+    {
+      "system": "evidence_verified_rag",
+      "n": 1005,
+      "n_answerable": 943,
+      "n_unanswerable": 62,
+      "coverage": 0.7303482587064677,
+      "n_answered": 734,
+      "false_answer_rate": 0.4032258064516129,
+      "answer_f1_on_answered_answerable": 0.23876885821835372,
+      "answer_f1_on_all_answerable": 0.179519745998741,
+      "evidence_precision": 0.7640432124318056,
+      "abstain_rate": 0.26965174129353237
+    }
+  ],
+  "conventional_error_buckets": {
+    "false_answers": 33,
+    "correct_abstentions": 29,
+    "missed_answers": 139,
+    "answered_answerable": 804
+  },
+  "verified_error_buckets": {
+    "false_answers": 25,
+    "correct_abstentions": 37,
+    "missed_answers": 234,
+    "answered_answerable": 709
+  },
+  "risk_coverage_points": [
+    {
+      "threshold": 0.1,
+      "coverage": 0.9174129353233831,
+      "false_answer_rate": 0.7258064516129032,
+      "answer_f1_on_answered_answerable": 0.1930297838960237,
+      "evidence_precision": 0.7640432124318056
+    },
+    {
+      "threshold": 0.2,
+      "coverage": 0.8766169154228856,
+      "false_answer_rate": 0.6129032258064516,
+      "answer_f1_on_answered_answerable": 0.20081508953358576,
+      "evidence_precision": 0.7640432124318056
+    },
+    {
+      "threshold": 0.3,
+      "coverage": 0.8378109452736319,
+      "false_answer_rate": 0.5645161290322581,
+      "answer_f1_on_answered_answerable": 0.20977338349047434,
+      "evidence_precision": 0.7640432124318056
+    },
+    {
+      "threshold": 0.4,
+      "coverage": 0.8199004975124378,
+      "false_answer_rate": 0.5483870967741935,
+      "answer_f1_on_answered_answerable": 0.21428749427444657,
+      "evidence_precision": 0.7640432124318056
+    },
+    {
+      "threshold": 0.5,
+      "coverage": 0.7900497512437811,
+      "false_answer_rate": 0.5,
+      "answer_f1_on_answered_answerable": 0.22187040691587517,
+      "evidence_precision": 0.7640432124318056
+    },
+    {
+      "threshold": 0.6,
+      "coverage": 0.7313432835820896,
+      "false_answer_rate": 0.41935483870967744,
+      "answer_f1_on_answered_answerable": 0.22656078930705634,
+      "evidence_precision": 0.7672332374810601
+    },
+    {
+      "threshold": 0.7,
+      "coverage": 0.6985074626865672,
+      "false_answer_rate": 0.3870967741935484,
+      "answer_f1_on_answered_answerable": 0.2299009013776379,
+      "evidence_precision": 0.7716622101689767
+    },
+    {
+      "threshold": 0.8,
+      "coverage": 0.6318407960199005,
+      "false_answer_rate": 0.2903225806451613,
+      "answer_f1_on_answered_answerable": 0.2412837173901953,
+      "evidence_precision": 0.7782141827528867
+    },
+    {
+      "threshold": 0.9,
+      "coverage": 0.5343283582089552,
+      "false_answer_rate": 0.16129032258064516,
+      "answer_f1_on_answered_answerable": 0.2510291629028913,
+      "evidence_precision": 0.7849456169539454
+    }
+  ],
+  "qualitative_examples": {
+    "unanswerable_verified_abstains": {
+      "example_id": "fb2b536dc8e442dffab408db992b971e86548158",
+      "question": "What is the interannotator agreement for the human evaluation?",
+      "gold_unanswerable": true,
+      "retrieved": "Human Evaluation Results. While automated evaluation metrics like ROUGE measure lexical similarity between machine and human summaries, humans can better measure how coherent and readable a summary is. Our evaluation study investigates whether tuning the PG-net model increases summary coherence, by asking evaluators...",
+      "conventional_prediction": "The inter-annotator agreement for the human evaluation is indicated by the fact that the majority of selected summaries were produced by the tuned model (49% for CS and 41% for Stat2015), compared to (31% for CS and 3...",
+      "verified_prediction": "INSUFFICIENT",
+      "sufficiency_score": 0.408203125
+    },
+    "answerable_verified_misses": {
+      "example_id": "2df4a045a9cd7b44874340b6fdf9308d3c55327a",
+      "question": "What crowdsourcing platform is used?",
+      "gold_unanswerable": false,
+      "retrieved": "Labeled data: EC-MT and EC-UQ. In E-commerce domain (EC), we collect raw sentences from two types of texts: one is titles of merchandise entries (EC-MT) and another is user queries (EC-UQ). The annotators label five types of entities: Brand, Product, Model, Material, and Specification. These five types of entities a...",
+      "conventional_prediction": "Amazon Mechanical Turk",
+      "verified_prediction": "INSUFFICIENT",
+      "sufficiency_score": 0.46875
+    }
+  },
+  "dataset_stats": {
+    "n": 1005,
+    "n_answerable": 943,
+    "n_unanswerable": 62
+  },
+  "verifier": "lora"
+}

@@ -1,0 +1,10 @@
+{
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "data": "C:\\Users\\Niku\\Repos\\266FinalAssignment\\266FinalAssignment\\data\\verifier\\train.jsonl",
+  "epochs": 2,
+  "lr": 0.0002,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "n_train": 1084,
+  "device": "cuda"
+}

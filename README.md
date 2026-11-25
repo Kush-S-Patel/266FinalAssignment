@@ -61,14 +61,14 @@ python src/run_experiment.py --skip-conventional --verifier-adapter outputs/chec
 
 If `outputs/runs/conventional_rag/predictions.csv` is missing, drop `--skip-conventional`. Analysis for the LoRA run writes to `outputs/runs/comparison_lora/`.
 
-## Results (QASPER validation, n=1005, 943 answerable / 62 unanswerable, τ=0.5, frozen verifier)
+## Results (QASPER validation, n=1005, 943 answerable / 62 unanswerable, τ=0.5)
 
 | System | FAR ↓ | Coverage | Answer F1 (answered) | Evidence precision |
 |--|--|--|--|--|
-| Conventional RAG | 0.532 | 0.844 | 0.229 | 0.753 |
-| Evidence-Verified RAG | 0.484 | 0.800 | 0.236 | 0.759 |
+| Conventional RAG | 0.532 | 0.833 | 0.230 | 0.751 |
+| Evidence-Verified RAG (LoRA) | 0.403 | 0.730 | 0.239 | 0.764 |
 
-Error buckets: false answers 33→30, correct abstentions 29→32, missed answerable 128→169. Score sweep: τ=0.9 drops FAR to 0.29 at coverage 0.65 (`outputs/figures/risk_coverage.png`).
+FAR −0.129 vs conventional; coverage −0.102. Error buckets: false answers 33→25, correct abstentions 29→37, missed answerable 139→234. Score sweep: τ=0.9 drops FAR to 0.16 at coverage 0.53. Full writeup: **[RESULTS.md](RESULTS.md)** / `reports/`.
 
 ## Novelty framing
 
