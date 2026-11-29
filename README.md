@@ -68,7 +68,8 @@ If `outputs/runs/conventional_rag/predictions.csv` is missing, drop `--skip-conv
 | Conventional RAG | 0.532 | 0.833 | 0.230 | 0.751 |
 | Evidence-Verified RAG (LoRA) | 0.403 | 0.730 | 0.239 | 0.764 |
 
-FAR −0.129 vs conventional; coverage −0.102. Error buckets: false answers 33→25, correct abstentions 29→37, missed answerable 139→234. Score sweep: τ=0.9 drops FAR to 0.16 at coverage 0.53. Full writeup: **[RESULTS.md](RESULTS.md)** / `reports/`.
+FAR −0.129 vs conventional; coverage −0.102. Error buckets: false answers 33→25, correct abstentions 29→37, missed answerable 139→234. Score sweep: τ=0.9 drops FAR to 0.16 at coverage 0.53. Full writeup: **[RESULTS.md](RESULTS.md)** / `reports/`.  
+Walkthrough notebook: **[notebooks/evidence_verified_rag_results.ipynb](notebooks/evidence_verified_rag_results.ipynb)**.
 
 ## Novelty framing
 
