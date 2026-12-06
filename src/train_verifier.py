@@ -11,23 +11,101 @@ from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 from transformers import AutoModelForCausalLM, AutoTokenizer, get_linear_schedule_with_warmup
 
-from config import (
-    DATA_DIR,
-    LORA_ALPHA,
-    LORA_DROPOUT,
-    LORA_R,
-    LORA_TARGET_MODULES,
-    SEED,
-    VERIFIER_ADAPTER_DIR,
-    VERIFIER_BATCH_SIZE,
-    VERIFIER_EPOCHS,
-    VERIFIER_GRAD_ACCUM,
-    VERIFIER_LR,
-    VERIFIER_MAX_LENGTH,
-    VERIFIER_MODEL,
-)
-from model_utils import pick_device, pick_dtype
-from verifier_prompt import build_verifier_chat_text
+from data import Passage, format_context, iter_qasper_examples, retrieve_for_example
+from rag import build_verifier_chat_text, pick_device, pick_dtype
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
+VERIFIER_ADAPTER_DIR = ROOT / "outputs" / "checkpoints" / "verifier_lora"
+MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
+TOP_K = 5
+SEED = 42
+LORA_R = 16
+LORA_ALPHA = 32
+LORA_DROPOUT = 0.05
+LORA_TARGET_MODULES = ("q_proj", "k_proj", "v_proj", "o_proj")
+VERIFIER_EPOCHS = 2
+VERIFIER_LR = 2e-4
+VERIFIER_BATCH_SIZE = 1
+VERIFIER_GRAD_ACCUM = 8
+VERIFIER_MAX_LENGTH = 1536
+
+
+def _mismatch_passages(examples: list, ex, rng: random.Random) -> list[Passage]:
+    candidates = [e for e in examples if e.paper_id != ex.paper_id and e.passages]
+    if not candidates:
+        return []
+    donor = rng.choice(candidates)
+    return list(donor.passages[: min(TOP_K, len(donor.passages))])
+
+
+def build_rows(split: str, seed: int = SEED) -> list[dict]:
+    rng = random.Random(seed)
+    examples = iter_qasper_examples(split=split)
+    answerable = [e for e in examples if not e.unanswerable]
+    unanswerable = [e for e in examples if e.unanswerable]
+    rows: list[dict] = []
+
+    for ex in tqdm(unanswerable, desc=f"{split}-neg-unans"):
+        passages = retrieve_for_example(ex, top_k=TOP_K)
+        rows.append(
+            {
+                "example_id": ex.example_id,
+                "question": ex.question,
+                "context": format_context(passages),
+                "label": 0,
+                "source": "unanswerable",
+            }
+        )
+
+    n_pos = min(len(answerable), max(len(unanswerable) * 2, 400))
+    pos_sample = rng.sample(answerable, n_pos) if len(answerable) > n_pos else answerable
+    for ex in tqdm(pos_sample, desc=f"{split}-pos"):
+        passages = retrieve_for_example(ex, top_k=TOP_K)
+        rows.append(
+            {
+                "example_id": ex.example_id,
+                "question": ex.question,
+                "context": format_context(passages),
+                "label": 1,
+                "source": "answerable_bm25",
+            }
+        )
+
+    n_mis = min(len(answerable), max(len(unanswerable), 200))
+    mis_sample = rng.sample(answerable, n_mis) if len(answerable) > n_mis else answerable
+    for ex in tqdm(mis_sample, desc=f"{split}-neg-mismatch"):
+        passages = _mismatch_passages(examples, ex, rng)
+        if not passages:
+            continue
+        rows.append(
+            {
+                "example_id": ex.example_id,
+                "question": ex.question,
+                "context": format_context(passages),
+                "label": 0,
+                "source": "mismatched_evidence",
+            }
+        )
+
+    rng.shuffle(rows)
+    return rows
+
+
+def build_data(split: str, out: Path, seed: int = SEED) -> None:
+    rows = build_rows(split, seed=seed)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    n_pos = sum(r["label"] == 1 for r in rows)
+    n_neg = len(rows) - n_pos
+    print(
+        json.dumps(
+            {"path": str(out), "n": len(rows), "n_pos": n_pos, "n_neg": n_neg},
+            indent=2,
+        )
+    )
 
 
 class VerifierJsonlDataset(Dataset):
@@ -100,19 +178,7 @@ def collate(batch: list[dict], pad_id: int) -> dict:
     }
 
 
-def main() -> None:
-    p = argparse.ArgumentParser()
-    p.add_argument("--data", type=Path, default=DATA_DIR / "verifier" / "train.jsonl")
-    p.add_argument("--model", default=VERIFIER_MODEL)
-    p.add_argument("--out", type=Path, default=VERIFIER_ADAPTER_DIR)
-    p.add_argument("--epochs", type=int, default=VERIFIER_EPOCHS)
-    p.add_argument("--lr", type=float, default=VERIFIER_LR)
-    p.add_argument("--batch-size", type=int, default=VERIFIER_BATCH_SIZE)
-    p.add_argument("--grad-accum", type=int, default=VERIFIER_GRAD_ACCUM)
-    p.add_argument("--seed", type=int, default=SEED)
-    p.add_argument("--max-length", type=int, default=VERIFIER_MAX_LENGTH)
-    args = p.parse_args()
-
+def train_lora(args) -> None:
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
@@ -211,6 +277,33 @@ def main() -> None:
     }
     (args.out / "train_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(json.dumps({"saved": str(args.out), **meta}, indent=2))
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    b = sub.add_parser("build-data")
+    b.add_argument("--split", default="train")
+    b.add_argument("--seed", type=int, default=42)
+    b.add_argument("--out", type=Path, default=DATA_DIR / "verifier" / "train.jsonl")
+
+    t = sub.add_parser("train")
+    t.add_argument("--data", type=Path, default=DATA_DIR / "verifier" / "train.jsonl")
+    t.add_argument("--model", default=MODEL_NAME)
+    t.add_argument("--out", type=Path, default=VERIFIER_ADAPTER_DIR)
+    t.add_argument("--epochs", type=int, default=2)
+    t.add_argument("--lr", type=float, default=2e-4)
+    t.add_argument("--batch-size", type=int, default=1)
+    t.add_argument("--grad-accum", type=int, default=8)
+    t.add_argument("--seed", type=int, default=42)
+    t.add_argument("--max-length", type=int, default=1536)
+
+    args = p.parse_args()
+    if args.cmd == "build-data":
+        build_data(args.split, args.out, seed=args.seed)
+    else:
+        train_lora(args)
 
 
 if __name__ == "__main__":

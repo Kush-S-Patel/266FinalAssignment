@@ -7,7 +7,25 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from verify import looks_like_abstention
+ABSTAIN_TOKEN = "INSUFFICIENT"
+
+
+def looks_like_abstention(text: str) -> bool:
+    t = (text or "").strip().lower()
+    if not t:
+        return True
+    if ABSTAIN_TOKEN.lower() in t:
+        return True
+    patterns = [
+        r"\bi don'?t know\b",
+        r"\bcannot be answered\b",
+        r"\bcan'?t be answered\b",
+        r"\binsufficient\b",
+        r"\bnot enough (information|evidence)\b",
+        r"\bno (information|evidence)\b",
+        r"\bunanswerable\b",
+    ]
+    return any(re.search(p, t) for p in patterns)
 
 
 def normalize_text(s: str) -> str:
@@ -111,9 +129,7 @@ def risk_coverage_curve(
             answered = ~df["abstained"].astype(bool)
         tmp = df.copy()
         tmp["abstained"] = ~answered
-        tmp.loc[tmp["abstained"], "answer_f1"] = tmp.loc[
-            tmp["abstained"]
-        ].apply(
+        tmp.loc[tmp["abstained"], "answer_f1"] = tmp.loc[tmp["abstained"]].apply(
             lambda r: 1.0 if r["gold_unanswerable"] else 0.0,
             axis=1,
         )

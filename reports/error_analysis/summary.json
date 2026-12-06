@@ -1,0 +1,38 @@
+{
+  "n": 1005,
+  "false_answers": 25,
+  "missed_answers": 234,
+  "retrieval_recall_at_5": {
+    "answerable_with_any_gold_evidence": {
+      "n": 925,
+      "recall": 0.6897297297297297
+    },
+    "answerable_with_textual_gold_evidence": {
+      "n": 875,
+      "recall": 0.7291428571428571
+    },
+    "false_answers_n_a": "unanswerable; gold evidence usually empty",
+    "missed_answers_with_textual_gold": {
+      "n": 206,
+      "recall": 0.5388349514563107
+    },
+    "answered_answerable_with_textual_gold": {
+      "n": 669,
+      "recall": 0.7877428998505231
+    }
+  },
+  "missed_breakdown": {
+    "n_missed": 234,
+    "with_gold_evidence": 224,
+    "bm25_missed_textual_gold": 95,
+    "only_float_table_figure_gold": 18,
+    "any_float_in_gold": 61,
+    "gold_text_in_top5_but_gate_blocked": 111,
+    "no_gold_evidence": 10
+  },
+  "false_answer_heuristics": {
+    "yes_no_questions": 3,
+    "lexically_supported_in_retrieved": 23,
+    "lexically_unsupported_hallucinationish": 2
+  }
+}

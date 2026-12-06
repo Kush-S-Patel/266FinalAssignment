@@ -1,0 +1,69 @@
+{
+  "threshold": 0.5,
+  "system": "evidence_verified_rag_lora",
+  "n_false_answers": 25,
+  "categories": {
+    "topically_related_insufficient": {
+      "count": 12,
+      "ids": [
+        "how many humans evaluated the results?",
+        "How do they measure style transfer success?",
+        "who transcribed the corpus?",
+        "How does this approach compares to the state-of-the-art results on these tasks?",
+        "How do co-purchase patterns vary across seasons?",
+        "what are the state of the art methods?",
+        "What is the meta knowledge specifically?",
+        "What traditional linguistics features did they use?",
+        "What did the best systems use for their model?",
+        "Which representation learning architecture do they adopt?",
+        "What is the size of SFU Review corpus?",
+        "What is the algorithm used to create word embeddings?"
+      ],
+      "note": "Retrieved passages share keywords, but do not actually support the asked fact."
+    },
+    "noisy_annotator_labels": {
+      "count": 6,
+      "ids": [
+        "What is the performance reported for the best models in the VLSP 2018 and VLSP 2019 challenges?",
+        "What are the languages represented in the DSL datasets?",
+        "By how much do they improve the efficacy of the attention mechanism?",
+        "What features are used?",
+        "How do they split text to obtain sentence levels?",
+        "What applicability of their approach is demonstrated by the authors?"
+      ],
+      "note": "Gold majority vote is unanswerable, but BM25 top-5 contains an answer."
+    },
+    "hallucinated_answers": {
+      "count": 4,
+      "ids": [
+        "What does the TextWorld ACG dataset contain?",
+        "How do their results compare to state-of-the-art?",
+        "What is their ROUGE score?",
+        "What does a node in the network approach repesent?"
+      ],
+      "note": "Model invents content compared to retrieved evidence."
+    },
+    "yes_no_questions": {
+      "count": 3,
+      "ids": [
+        "Is the discriminator's reward made available at each step to the generator?",
+        "Can their indexing-based method be applied to create other QA datasets in other domains, and not just Wikipedia?",
+        "Are there elements, other than pitch, that can potentially result in out of key converted singing?"
+      ],
+      "note": "Yes/no form."
+    }
+  },
+  "missed_answers": {
+    "n": 234,
+    "bm25_missed_textual_gold": 95,
+    "only_float_table_figure_gold": 18,
+    "gold_text_in_top5_but_gate_blocked": 111,
+    "no_gold_evidence": 10
+  },
+  "retrieval_recall_at_5": {
+    "answerable_with_textual_gold_evidence": 0.729,
+    "n": 875,
+    "missed_with_textual_gold": 0.539,
+    "answered_answerable_with_textual_gold": 0.788
+  }
+}

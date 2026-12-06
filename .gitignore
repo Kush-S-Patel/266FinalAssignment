@@ -11,10 +11,8 @@ build/
 .env
 .hf_cache/
 outputs/
+data/
 *.pt
 *.bin
 *.safetensors
 wandb/
-data/cache/
-data/verifier/
-
